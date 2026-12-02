@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.magicws"
     compileSdk = 36
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         minSdk = 21
