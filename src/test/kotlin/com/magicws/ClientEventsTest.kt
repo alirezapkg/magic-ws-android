@@ -73,4 +73,22 @@ class ClientEventsTest {
         assertEquals(0, first)
         assertEquals(1, second)
     }
+
+    @Test
+    fun tickBudgetLimitsHandlersPerCall() {
+        val driver = FakeWebSocketDriver()
+        val client = MagicClient(driver)
+        val events = ClientEvents(client)
+        var count = 0
+        events.on("x") { count++ }
+
+        val frame = frame("x", ByteArray(0))
+        repeat(200) { driver.enqueue(frame) }
+
+        client.tick(10)
+        assertEquals(10, count)
+
+        client.tick()
+        assertEquals(10 + 64, count)
+    }
 }

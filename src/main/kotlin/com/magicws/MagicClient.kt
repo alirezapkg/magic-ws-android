@@ -198,6 +198,9 @@ class MagicClient(driver: WebSocketDriver? = null) {
         if (!wasClosed) postMain { closeHandler?.invoke() }
     }
 
+    /** Drains up to 64 queued payloads. */
+    fun tick() = tick(64)
+
     /** Drains at most [maxMessages] queued payloads. */
     fun tick(maxMessages: Int) {
         driver.tick(maxMessages)
