@@ -187,14 +187,17 @@ class MagicClient(driver: WebSocketDriver? = null) {
     fun localAddr(): String = driver.localAddr
 
     /** Closes the connection with the normal closure code (1000). */
-    fun close() {
+    fun close() = close(1000, "")
+
+    /** Closes the connection with a custom [code] and [reason]. */
+    fun close(code: Int, reason: String) {
         val wasClosed: Boolean
         synchronized(gate) {
             wasClosed = _isClosed
             _isClosed = true
             _state = ConnectionState.Disconnected
         }
-        driver.close()
+        driver.close(code, reason)
         if (!wasClosed) postMain { closeHandler?.invoke() }
     }
 
