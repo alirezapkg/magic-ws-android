@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android") version "1.9.24"
 }
 
+group = "com.github.alirezapkg"
+
 android {
     namespace = "com.magicws"
     compileSdk = 36
