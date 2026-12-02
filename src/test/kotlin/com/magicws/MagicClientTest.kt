@@ -118,4 +118,29 @@ class MagicClientTest {
         assertEquals(1, first.size)
         assertEquals(Protocol.Version, first[0])
     }
+
+    @Test
+    fun concurrentSendDoesNotThrow() {
+        val driver = FakeWebSocketDriver()
+        val client = MagicClient(driver)
+        client.connect("ws://example/ws")
+
+        val threads = (0 until 100).map {
+            Thread { repeat(50) { client.send(byteArrayOf(1, 2, 3)) } }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+
+        assertTrue(client.isConnected)
+    }
+
+    @Test
+    fun sendAfterCloseReturnsFalse() {
+        val driver = FakeWebSocketDriver()
+        val client = MagicClient(driver)
+        client.connect("ws://example/ws")
+        client.close()
+
+        assertFalse(client.send(byteArrayOf(1)))
+    }
 }

@@ -86,7 +86,7 @@ class MagicClient(driver: WebSocketDriver? = null) {
     private fun handleOpen() {
         driver.send(byteArrayOf(Protocol.Version))
         synchronized(gate) { _state = ConnectionState.Connected }
-        onConnected?.invoke()
+        postMain { onConnected?.invoke() }
     }
 
     private fun handleMessage(data: ByteArray) {
@@ -94,7 +94,7 @@ class MagicClient(driver: WebSocketDriver? = null) {
     }
 
     private fun handleError(message: String) {
-        onError?.invoke(message)
+        postMain { onError?.invoke(message) }
     }
 
     private fun handleClose() {
@@ -103,7 +103,13 @@ class MagicClient(driver: WebSocketDriver? = null) {
             _isClosed = true
             _state = ConnectionState.Disconnected
         }
-        closeHandler?.invoke()
+        postMain { closeHandler?.invoke() }
+    }
+
+    /** Runs [block] on the main thread, or inline when no main looper exists. */
+    private fun postMain(block: () -> Unit) {
+        val handler = mainHandler
+        if (handler != null) handler.post(block) else block()
     }
 
     /** Queues [data] for delivery. Returns false when closed or the queue is full. */
@@ -124,7 +130,7 @@ class MagicClient(driver: WebSocketDriver? = null) {
             _state = ConnectionState.Disconnected
         }
         driver.close()
-        if (!wasClosed) closeHandler?.invoke()
+        if (!wasClosed) postMain { closeHandler?.invoke() }
     }
 
     /** Drains at most [maxMessages] queued payloads. */

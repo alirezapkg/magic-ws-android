@@ -41,6 +41,7 @@ class OkHttpWebSocketDriver(
         webSocket = client.newWebSocket(request, Listener())
     }
 
+    @Synchronized
     override fun send(data: ByteArray): Boolean {
         val socket = webSocket ?: return false
         if (!connected.get()) return false
