@@ -22,8 +22,28 @@ this client is wire-compatible with the Rust server and the Unity client.
 
 ## Install
 
-Add the module as a dependency in your `settings.gradle.kts` and
-`build.gradle.kts`, or copy `src/main/kotlin/com/magicws` into your project.
+Published on [JitPack](https://jitpack.io/#alirezapkg/magic-ws-android). Add the
+JitPack repository to your root `settings.gradle.kts`:
+
+```kotlin
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        mavenCentral()
+        maven { url = uri("https://jitpack.io") }
+    }
+}
+```
+
+Then add the dependency in `app/build.gradle.kts`:
+
+```kotlin
+implementation("com.github.alirezapkg:magic-ws-android:1.0.0")
+```
+
+For local development you can also include the module directly
+(`includeBuild` / `implementation(project(":magic-ws-android"))`) or copy
+`src/main/kotlin/com/magicws` into your project.
 
 ## Quick start
 
