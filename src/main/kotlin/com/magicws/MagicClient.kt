@@ -27,6 +27,9 @@ class MagicClient(driver: WebSocketDriver? = null) {
     private var _state: ConnectionState = ConnectionState.Disconnected
     private var _isClosed: Boolean = true
     private var url: String? = null
+    private var reconnectOptions: ReconnectOptions? = null
+    private var reconnectAttempt: Int = 0
+    private var reconnectScheduled: Boolean = false
 
     private var messageHandler: ((ByteArray) -> Unit)? = null
     private var closeHandler: (() -> Unit)? = null
@@ -67,8 +70,11 @@ class MagicClient(driver: WebSocketDriver? = null) {
     }
 
     /** Connects to [url] and moves to [ConnectionState.Connecting]. */
-    fun connect(url: String) = synchronized(gate) {
+    fun connect(url: String, options: ReconnectOptions? = null) = synchronized(gate) {
         this.url = url
+        this.reconnectOptions = options
+        reconnectAttempt = 0
+        reconnectScheduled = false
         _isClosed = false
         _state = ConnectionState.Connecting
         driver.connect(url)
@@ -85,8 +91,16 @@ class MagicClient(driver: WebSocketDriver? = null) {
 
     private fun handleOpen() {
         driver.send(byteArrayOf(Protocol.Version))
-        synchronized(gate) { _state = ConnectionState.Connected }
-        postMain { onConnected?.invoke() }
+        val wasReconnecting: Boolean
+        synchronized(gate) {
+            wasReconnecting = _state == ConnectionState.Reconnecting
+            _state = ConnectionState.Connected
+            reconnectAttempt = 0
+            reconnectScheduled = false
+        }
+        postMain {
+            if (wasReconnecting) onReconnected?.invoke() else onConnected?.invoke()
+        }
     }
 
     private fun handleMessage(data: ByteArray) {
@@ -98,12 +112,63 @@ class MagicClient(driver: WebSocketDriver? = null) {
     }
 
     private fun handleClose() {
+        val shouldReconnect: Boolean
         synchronized(gate) {
             if (_isClosed && _state == ConnectionState.Disconnected) return
             _isClosed = true
-            _state = ConnectionState.Disconnected
+            shouldReconnect = reconnectOptions != null && !reconnectScheduled && shouldReconnectNow()
+            if (shouldReconnect) {
+                reconnectScheduled = true
+                _state = ConnectionState.Reconnecting
+            } else {
+                _state = ConnectionState.Disconnected
+            }
         }
         postMain { closeHandler?.invoke() }
+        if (shouldReconnect) scheduleReconnect()
+    }
+
+    private fun shouldReconnectNow(): Boolean {
+        val options = reconnectOptions ?: return false
+        if (options.forever) return true
+        return reconnectAttempt < options.maxAttempts
+    }
+
+    private fun scheduleReconnect() {
+        val options = reconnectOptions ?: return
+        val attempt = synchronized(gate) {
+            val current = reconnectAttempt
+            reconnectAttempt = current + 1
+            current
+        }
+        val base = options.initialDelaySeconds * 1000.0
+        val scaled = base * Math.pow(options.backoffMultiplier.toDouble(), attempt.toDouble())
+        val max = options.maxDelaySeconds * 1000.0
+        val delayMs = Math.min(scaled, max).toLong()
+
+        postMain { onReconnecting?.invoke() }
+
+        delay(delayMs) {
+            val shouldConnect = synchronized(gate) {
+                if (!_isClosed || _state == ConnectionState.Reconnecting) {
+                    _isClosed = false
+                    reconnectScheduled = false
+                    true
+                } else {
+                    false
+                }
+            }
+            if (shouldConnect) {
+                val target = url ?: return@delay
+                driver.connect(target)
+            }
+        }
+    }
+
+    /** Runs [block] after [ms] on the main thread, or inline when no looper exists. */
+    private fun delay(ms: Long, block: () -> Unit) {
+        val handler = mainHandler
+        if (handler != null) handler.postDelayed(block, ms) else block()
     }
 
     /** Runs [block] on the main thread, or inline when no main looper exists. */
